@@ -5,16 +5,18 @@ import sys
 import requests
 from os.path import exists
 
-def validate_args(bucket_name, s3_compatable_endpoint, oidc_token_endpoint, region, oidc_client_id, oidc_client_secret, sts_client_id, sts_client_secret, local_file, remote_file):
+def validate_args(operation, oidc_token_endpoint, oidc_client_id, oidc_client_secret, s3_compatible_endpoint, sts_client_id, sts_client_secret, role_arn, region, bucket_name, local_file, remote_file):
     print("\nArguments Provided:")
-    print(f"bucket_name: {bucket_name}")
-    print(f"s3_compatable_endpoint: {s3_compatable_endpoint}")
+    print(f"operation: {operation}")
     print(f"oidc_token_endpoint: {oidc_token_endpoint}")
-    print(f"region: {region}")
     print(f"oidc_client_id: {oidc_client_id}")
     print(f"oidc_client_secret: {oidc_client_secret}")
+    print(f"s3_compatible_endpoint: {s3_compatible_endpoint}")
     print(f"sts_client_id: {sts_client_id}")
     print(f"sts_client_secret: {sts_client_secret}")
+    print(f"role_arn: {role_arn}")
+    print(f"region: {region}")
+    print(f"bucket_name: {bucket_name}")
     print(f"local_file: {local_file}")
     print(f"remote_file: {remote_file}")
     return
@@ -76,7 +78,7 @@ def list_all_buckets(s3_client):
     print("Listing all buckets...")
     try:
         response = s3_client.list_buckets()
-        buckets = response['Buckets']
+        buckets = response.get('Buckets', [])
         if not buckets:
             print("No buckets found.")
         else:
@@ -92,11 +94,12 @@ def list_files_in_bucket(s3_client, bucket_name):
     print(f"Listing files in bucket '{bucket_name}'...")
     try:
         response = s3_client.list_objects_v2(Bucket=bucket_name)
-        if 'Contents' not in response:
+        contents = response.get('Contents', [])
+        if not contents:
             print(f"No files found in bucket '{bucket_name}'.")
         else:
             print("Files found:")
-            for obj in response['Contents']:
+            for obj in contents:
                 print(f"- {obj['Key']} (Size: {obj['Size']} bytes)")
     except (BotoCoreError, ClientError) as e:
         print(f"An exception was thrown while listing files: {e}")
@@ -104,24 +107,25 @@ def list_files_in_bucket(s3_client, bucket_name):
     return True
 
 if __name__ == "__main__":
-    if len(sys.argv) != 12:
-        print("Usage: s3_sts.py <operation: create_bucket|delete_bucket|upload_file|download_file|delete_file|list_buckets|list_files> <bucket_name> <s3_compatible_endpoint> <oidc_token_endpoint> <region> <oidc_client_id> <oidc_client_secret> <sts_client_id> <sts_client_secret> <local_file> <remote_file>")
+    if len(sys.argv) != 13:
+        print("Usage: s3_sts.py <operation: create_bucket|delete_bucket|upload_file|download_file|delete_file|list_buckets|list_files> <oidc_token_endpoint> <oidc_client_id> <oidc_client_secret> <s3_compatible_endpoint> <sts_client_id> <sts_client_secret> <role_arn> <region> <bucket_name> <local_file> <remote_file>")
         sys.exit(1)
 
     operation = sys.argv[1]
-    bucket_name = sys.argv[2]
-    s3_compatable_endpoint = sys.argv[3]
-    oidc_token_endpoint = sys.argv[4]
-    region = sys.argv[5]
-    oidc_client_id = sys.argv[6]
-    oidc_client_secret = sys.argv[7]
-    sts_client_id = sys.argv[8]
-    sts_client_secret = sys.argv[9]
-    local_file = sys.argv[10]
-    remote_file = sys.argv[11]
+    oidc_token_endpoint = sys.argv[2]
+    oidc_client_id = sys.argv[3]
+    oidc_client_secret = sys.argv[4]
+    s3_compatible_endpoint = sys.argv[5]
+    sts_client_id = sys.argv[6]
+    sts_client_secret = sys.argv[7]
+    role_arn = sys.argv[8]
+    region = sys.argv[9]
+    bucket_name = sys.argv[10]
+    local_file = sys.argv[11]
+    remote_file = sys.argv[12]
     access_token_scope = "openid profile"
 
-    validate_args(bucket_name, s3_compatable_endpoint, oidc_token_endpoint, region, oidc_client_id, oidc_client_secret, sts_client_id, sts_client_secret, local_file, remote_file)
+    validate_args(operation, oidc_token_endpoint, oidc_client_id, oidc_client_secret, s3_compatible_endpoint, sts_client_id, sts_client_secret, role_arn, region, bucket_name, local_file, remote_file)
 
     headers = {"Content-Type": "application/x-www-form-urlencoded"}
     data = {
@@ -132,7 +136,7 @@ if __name__ == "__main__":
     }
     print("\nGetting access token...")
     try:
-        response = requests.post(oidc_token_endpoint, headers=headers, data=data, verify=False)
+        response = requests.post(oidc_token_endpoint, headers=headers, data=data)
         response.raise_for_status()
         access_token = response.json().get('access_token')
         print("Successfully retrieved access token.")
@@ -143,13 +147,13 @@ if __name__ == "__main__":
     sts_client = boto3.client('sts',
         aws_access_key_id=sts_client_id,
         aws_secret_access_key=sts_client_secret,
-        endpoint_url=s3_compatable_endpoint,
+        endpoint_url=s3_compatible_endpoint,
         region_name=region
     )
     print("Assuming role with web identity...")
     try:
         response = sts_client.assume_role_with_web_identity(
-            RoleArn='arn:aws:iam:::role/S3Access',
+            RoleArn=role_arn,
             RoleSessionName='ceph-test-session',
             DurationSeconds=3600,
             WebIdentityToken=access_token
@@ -163,7 +167,7 @@ if __name__ == "__main__":
         aws_access_key_id=response['Credentials']['AccessKeyId'],
         aws_secret_access_key=response['Credentials']['SecretAccessKey'],
         aws_session_token=response['Credentials']['SessionToken'],
-        endpoint_url=s3_compatable_endpoint,
+        endpoint_url=s3_compatible_endpoint,
         region_name=region,
     )
 
