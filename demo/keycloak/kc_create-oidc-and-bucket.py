@@ -123,7 +123,7 @@ try:
 except Exception as e:
     print(e)
 
-print("getting role s3access...")
+print("getting role S3access...")
 try:
     get_response = iam_client.get_role(RoleName="S3Access")
     print("Successfully got role S3Access...")
@@ -136,7 +136,7 @@ role_response = {}
 # radosgw-admin role list
 print("create_role() sts:AssumeRoleWithWebIdentity create_role for RoleName 'S3Access'.")
 try:
-    policy_document = '''{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Federated":["arn:aws:iam:::oidc-provider/'''+realm_path+'''"]},"Action":["sts:AssumeRoleWithWebIdentity"],"Condition":{"StringEquals":{"'''+realm_path+''':app_id":"account"}}}]}'''
+    policy_document = '''{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Federated":["arn:aws:iam:::oidc-provider/'''+realm_path+'''"]},"Action":["sts:AssumeRoleWithWebIdentity","sts:TagSession"],"Condition":{"StringEquals":{"'''+realm_path+''':app_id":"account"}}}]}'''
     role_response = iam_client.create_role(
         AssumeRolePolicyDocument=policy_document,
         Path='/',
@@ -148,7 +148,7 @@ except Exception as e:
 
 
 
-# this policy will allow s3access role to perform s3 operations
+# this policy will allow S3access role to perform s3 operations
 role_policy = '''{"Version":"2012-10-17","Statement":{"Effect":"Allow","Action":"s3:*","Resource":"arn:aws:s3:::*"}}'''
 
 print("Adding policy document to role S3Access...")
