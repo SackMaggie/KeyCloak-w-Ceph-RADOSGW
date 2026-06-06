@@ -61,14 +61,23 @@ def create_bucket(s3_client, bucket_name):
         return False
     return True
 
-def delete_bucket(s3_client, bucket_name):
-    print(f"Deleting bucket '{bucket_name}' (emptying first)...")
+def empty_bucket(s3_client, bucket_name):
+    print(f"Emptying bucket '{bucket_name}'...")
     try:
         paginator = s3_client.get_paginator('list_objects_v2')
         for page in paginator.paginate(Bucket=bucket_name):
             objects = [{'Key': obj['Key']} for obj in page.get('Contents', [])]
             if objects:
                 s3_client.delete_objects(Bucket=bucket_name, Delete={'Objects': objects})
+        print(f"Successfully emptied bucket '{bucket_name}'.")
+    except (BotoCoreError, ClientError) as e:
+        print(f"An exception was thrown while emptying the bucket: {e}")
+        return False
+    return True
+
+def delete_bucket(s3_client, bucket_name):
+    print(f"Deleting bucket '{bucket_name}'...")
+    try:
         s3_client.delete_bucket(Bucket=bucket_name)
         print(f"Successfully deleted bucket '{bucket_name}'.")
     except (BotoCoreError, ClientError) as e:
@@ -112,7 +121,7 @@ def list_files_in_bucket(s3_client, bucket_name):
 
 if __name__ == "__main__":
     if len(sys.argv) != 13:
-        print("Usage: s3_sts.py <operation: create_bucket|delete_bucket|upload_file|download_file|delete_file|list_buckets|list_files> <oidc_token_endpoint> <oidc_client_id> <oidc_client_secret> <s3_compatible_endpoint> <sts_client_id> <sts_client_secret> <role_arn> <region> <bucket_name> <local_file> <remote_file>")
+        print("Usage: s3_sts.py <operation: create_bucket|empty_bucket|delete_bucket|upload_file|download_file|delete_file|list_buckets|list_files> <oidc_token_endpoint> <oidc_client_id> <oidc_client_secret> <s3_compatible_endpoint> <sts_client_id> <sts_client_secret> <role_arn> <region> <bucket_name> <local_file> <remote_file>")
         sys.exit(1)
 
     operation = sys.argv[1]
@@ -177,6 +186,7 @@ if __name__ == "__main__":
 
     operations = {
         "create_bucket": lambda: create_bucket(s3_client, bucket_name),
+        "empty_bucket": lambda: empty_bucket(s3_client, bucket_name),
         "delete_bucket": lambda: delete_bucket(s3_client, bucket_name),
         "upload_file": lambda: upload_file_to_bucket(s3_client, bucket_name, local_file, remote_file),
         "download_file": lambda: download_file_from_bucket(s3_client, bucket_name, remote_file, local_file),
