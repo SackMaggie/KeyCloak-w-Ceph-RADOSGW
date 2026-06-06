@@ -5,21 +5,18 @@ import sys
 import requests
 from os.path import exists
 
-def validate_args(operation, oidc_token_endpoint, oidc_client_id, oidc_client_secret, s3_compatible_endpoint, sts_client_id, sts_client_secret, role_arn, region, bucket_name, local_file, remote_file):
+def validate_args(operation, oidc_token_endpoint, oidc_client_id, s3_compatible_endpoint, sts_client_id, role_arn, region, bucket_name, local_file, remote_file):
     print("\nArguments Provided:")
     print(f"operation: {operation}")
     print(f"oidc_token_endpoint: {oidc_token_endpoint}")
     print(f"oidc_client_id: {oidc_client_id}")
-    print(f"oidc_client_secret: {oidc_client_secret}")
     print(f"s3_compatible_endpoint: {s3_compatible_endpoint}")
     print(f"sts_client_id: {sts_client_id}")
-    print(f"sts_client_secret: {sts_client_secret}")
     print(f"role_arn: {role_arn}")
     print(f"region: {region}")
     print(f"bucket_name: {bucket_name}")
     print(f"local_file: {local_file}")
     print(f"remote_file: {remote_file}")
-    return
 
 def upload_file_to_bucket(s3_client, bucket, file_path, object_name):
     print(f"Uploading {file_path} to {bucket}/{object_name}...")
@@ -65,8 +62,13 @@ def create_bucket(s3_client, bucket_name):
     return True
 
 def delete_bucket(s3_client, bucket_name):
-    print(f"Deleting {bucket_name}...")
+    print(f"Deleting bucket '{bucket_name}' (emptying first)...")
     try:
+        paginator = s3_client.get_paginator('list_objects_v2')
+        for page in paginator.paginate(Bucket=bucket_name):
+            objects = [{'Key': obj['Key']} for obj in page.get('Contents', [])]
+            if objects:
+                s3_client.delete_objects(Bucket=bucket_name, Delete={'Objects': objects})
         s3_client.delete_bucket(Bucket=bucket_name)
         print(f"Successfully deleted bucket '{bucket_name}'.")
     except (BotoCoreError, ClientError) as e:
@@ -93,14 +95,16 @@ def list_all_buckets(s3_client):
 def list_files_in_bucket(s3_client, bucket_name):
     print(f"Listing files in bucket '{bucket_name}'...")
     try:
-        response = s3_client.list_objects_v2(Bucket=bucket_name)
-        contents = response.get('Contents', [])
-        if not contents:
-            print(f"No files found in bucket '{bucket_name}'.")
-        else:
-            print("Files found:")
-            for obj in contents:
+        paginator = s3_client.get_paginator('list_objects_v2')
+        found_any = False
+        for page in paginator.paginate(Bucket=bucket_name):
+            for obj in page.get('Contents', []):
+                if not found_any:
+                    print("Files found:")
+                    found_any = True
                 print(f"- {obj['Key']} (Size: {obj['Size']} bytes)")
+        if not found_any:
+            print(f"No files found in bucket '{bucket_name}'.")
     except (BotoCoreError, ClientError) as e:
         print(f"An exception was thrown while listing files: {e}")
         return False
@@ -125,7 +129,7 @@ if __name__ == "__main__":
     remote_file = sys.argv[12]
     access_token_scope = "openid profile"
 
-    validate_args(operation, oidc_token_endpoint, oidc_client_id, oidc_client_secret, s3_compatible_endpoint, sts_client_id, sts_client_secret, role_arn, region, bucket_name, local_file, remote_file)
+    validate_args(operation, oidc_token_endpoint, oidc_client_id, s3_compatible_endpoint, sts_client_id, role_arn, region, bucket_name, local_file, remote_file)
 
     headers = {"Content-Type": "application/x-www-form-urlencoded"}
     data = {
@@ -154,7 +158,7 @@ if __name__ == "__main__":
     try:
         response = sts_client.assume_role_with_web_identity(
             RoleArn=role_arn,
-            RoleSessionName='ceph-test-session',
+            RoleSessionName=f'{oidc_client_id}-session',
             DurationSeconds=3600,
             WebIdentityToken=access_token
         )

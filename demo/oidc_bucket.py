@@ -100,7 +100,7 @@ def validate_args(bucket_name,s3_compatable_endpoint,oidc_app_endpoint,oidc_toke
     print(f"sts_client_id: {sts_client_id}")
     print(f"sts_client_password: {sts_client_password}")
     print(f"oidc_client_id: {oidc_client_id}")
-    print(f"oidc_client_secret: {oidc_client_secret}")
+    # print(f"oidc_client_secret: {oidc_client_secret}")
     return
 
 if len(sys.argv) != 15:
