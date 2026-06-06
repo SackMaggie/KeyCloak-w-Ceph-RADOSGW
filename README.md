@@ -302,4 +302,55 @@ python3 assume_role.py delete arn:aws:iam:::role/S3Access test-bucket-1 https://
 
 For more information, refer to the [QuantaStor Keycloak Integration Guide](https://wiki.osnexus.com/index.php?title=KeyCloak_Integration)
 
+## Session Tags
 
+If you happen to have session tag in your token, You will need to add `"sts:TagSession"` Additionally to `"sts:AssumeRoleWithWebIdentity"` in your trust policy otherwise `AssumeRoleWithWebIdentity` action will fail ([documentation](https://docs.ceph.com/en/squid/radosgw/session-tags/))
+
+Example trustpolicy
+
+```json
+{
+    "Version":"2012-10-17",
+    "Statement":[
+    {
+        "Effect":"Allow",
+        "Action":["sts:AssumeRoleWithWebIdentity","sts:TagSession"],
+        "Principal":{"Federated":["arn:aws:iam:::oidc-provider/localhost:8080/auth/realms/quickstart"]},
+        "Condition":{"StringEquals":{"localhost:8080/auth/realms/quickstart:sub":"test"}}
+    }]
+}
+```
+
+Example decoded JWT via introspect the `"https://aws.amazon.com/tags"` is session tags used by radosgw
+
+```json
+{
+    "jti": "947960a3-7e91-4027-99f6-da719b0d4059",
+    "exp": 1627438044,
+    "nbf": 0,
+    "iat": 1627402044,
+    "iss": "http://localhost:8080/auth/realms/quickstart",
+    "aud": "app-profile-jsp",
+    "sub": "test",
+    "typ": "ID",
+    "azp": "app-profile-jsp",
+    "auth_time": 0,
+    "session_state": "3a46e3e7-d198-4a64-8b51-69682bcfc670",
+    "preferred_username": "test",
+    "email_verified": false,
+    "acr": "1",
+    "https://aws.amazon.com/tags": [
+        {
+            "principal_tags": {
+                "Department": [
+                    "Engineering",
+                    "Marketing"
+                ]
+            }
+        }
+    ],
+    "client_id": "app-profile-jsp",
+    "username": "test",
+    "active": true
+}
+```

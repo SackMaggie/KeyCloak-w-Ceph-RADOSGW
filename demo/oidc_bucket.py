@@ -100,7 +100,7 @@ def validate_args(bucket_name,s3_compatable_endpoint,oidc_app_endpoint,oidc_toke
     print(f"sts_client_id: {sts_client_id}")
     print(f"sts_client_password: {sts_client_password}")
     print(f"oidc_client_id: {oidc_client_id}")
-    print(f"oidc_client_secret: {oidc_client_secret}")
+    # print(f"oidc_client_secret: {oidc_client_secret}")
     return
 
 if len(sys.argv) != 15:
@@ -297,7 +297,7 @@ role_response = {}
 # radosgw-admin role list
 print("create_role() sts:AssumeRoleWithWebIdentity create_role for RoleName "+S3_ACCESS_ROLE_NAME+". OIDC path is "+oidc_path+".")
 try:
-    policy_document = '''{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Federated":["arn:aws:iam:::oidc-provider/'''+oidc_path+'''"]},"Action":["sts:AssumeRoleWithWebIdentity"],"Condition":{"StringEquals":{"'''+oidc_path+''':app_id":"account"}}}]}'''
+    policy_document = '''{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Federated":["arn:aws:iam:::oidc-provider/'''+oidc_path+'''"]},"Action":["sts:AssumeRoleWithWebIdentity","sts:TagSession"],"Condition":{"StringEquals":{"'''+oidc_path+''':app_id":"account"}}}]}'''
     role_response = iam_client.create_role(
         AssumeRolePolicyDocument=policy_document,
         Path='/',

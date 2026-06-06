@@ -129,7 +129,7 @@ role_response = {}
 # radosgw-admin role list
 print("create_role() sts:AssumeRoleWithWebIdentity create_role for RoleName 'S3Access'.")
 try:
-    policy_document = '''{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Federated":["arn:aws:iam:::oidc-provider/'''+realm_path+'''"]},"Action":["sts:AssumeRoleWithWebIdentity"],"Condition":{"StringEquals":{"'''+realm_path+''':app_id":"account"}}}]}'''
+    policy_document = '''{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Federated":["arn:aws:iam:::oidc-provider/'''+realm_path+'''"]},"Action":["sts:AssumeRoleWithWebIdentity","sts:TagSession"],"Condition":{"StringEquals":{"'''+realm_path+''':app_id":"account"}}}]}'''
     role_response = iam_client.create_role(
         AssumeRolePolicyDocument=policy_document,
         Path='/',
